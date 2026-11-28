@@ -29,6 +29,13 @@ class MainActivity : Activity() {
         "ALERT" to false
     )
 
+    private data class Contact(
+        val bearing: Double,
+        val range: Float,
+        val name: String,
+        val meters: Int
+    )
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(7, 13, 18)
@@ -155,11 +162,11 @@ class MainActivity : Activity() {
             textSize = dp(11).toFloat()
         }
         private val contacts = listOf(
-            Contact(28.0, 0.38, "A", 84),
-            Contact(102.0, 0.68, "B", 156),
-            Contact(165.0, 0.51, "C", 112),
-            Contact(238.0, 0.78, "D", 201),
-            Contact(318.0, 0.29, "E", 63)
+            Contact(28.0, 0.38f, "A", 84),
+            Contact(102.0, 0.68f, "B", 156),
+            Contact(165.0, 0.51f, "C", 112),
+            Contact(238.0, 0.78f, "D", 201),
+            Contact(318.0, 0.29f, "E", 63)
         )
 
         override fun onDraw(canvas: Canvas) {
@@ -225,11 +232,5 @@ class MainActivity : Activity() {
             }
         }
 
-        private data class Contact(
-            val bearing: Double,
-            val range: Double,
-            val name: String,
-            val meters: Int
-        )
     }
 }
