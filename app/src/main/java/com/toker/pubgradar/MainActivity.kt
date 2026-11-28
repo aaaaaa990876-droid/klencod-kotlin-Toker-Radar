@@ -1,4 +1,3 @@
-
 package com.toker.pubgradar
 
 import android.app.Activity
@@ -6,16 +5,20 @@ import android.os.Bundle
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 class MainActivity : Activity() {
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density + 0.5f).toInt()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,133 +28,168 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(14), dp(24), dp(14), dp(12))
             setBackgroundColor(Color.rgb(7, 13, 18))
-            setPadding(dp(12), dp(28), dp(12), dp(12))
         }
 
         val title = TextView(this).apply {
             text = "TOKER PUBG RADAR"
-            textSize = 27f
+            textSize = 25f
             gravity = Gravity.CENTER
-            letterSpacing = 0.015f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            letterSpacing = 0.04f
             setTextColor(Color.rgb(77, 255, 166))
         }
 
         val subtitle = TextView(this).apply {
-            text = "TACTICAL RADAR SYSTEM"
-            textSize = 15f
+            text = "TACTICAL RADAR  /  DEMO"
+            textSize = 11f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(125, 130, 138))
+            letterSpacing = 0.16f
+            setTextColor(Color.rgb(126, 157, 153))
         }
 
-        root.addView(title)
-        root.addView(subtitle)
+        root.addView(title, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        root.addView(subtitle, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(5) })
 
         val radar = RadarView()
-        root.addView(
-            radar,
-            LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                0,
-                1f
-            )
-        )
+        root.addView(radar, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+        ).apply {
+            topMargin = dp(18)
+            bottomMargin = dp(12)
+        })
 
-        val footer = TextView(this).apply {
-            text = "RADAR ONLINE  |  DEMO MODE"
-            textSize = 17f
+        val status = TextView(this).apply {
+            text = "● RADAR ONLINE"
+            textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(0, 255, 40))
-            setPadding(0, dp(8), 0, dp(12))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(77, 255, 166))
         }
 
-        root.addView(footer)
+        val note = TextView(this).apply {
+            text = "SIMULATED CONTACTS ONLY  •  DEMO MODE"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(126, 157, 153))
+        }
+
+        root.addView(status, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        root.addView(note, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(6) })
 
         setContentView(root)
     }
 
     private inner class RadarView : View(this@MainActivity) {
 
-        private val grid = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val dot = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = dp(15).toFloat()
+        private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(35, 100, 76)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(1).toFloat()
+        }
+
+        private val sweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(190, 77, 255, 166)
+            style = Paint.Style.STROKE
+            strokeWidth = dp(2).toFloat()
+            strokeCap = Paint.Cap.ROUND
+        }
+
+        private val contactPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 75, 75)
+            style = Paint.Style.FILL
+        }
+
+        private val playerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(77, 255, 166)
+            style = Paint.Style.FILL
+        }
+
+        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(180, 215, 200)
+            textSize = dp(12).toFloat()
             textAlign = Paint.Align.CENTER
         }
 
+        private val radarBounds = RectF()
+
+        // Fixed demo positions: normalized coordinates within the radar circle.
+        private val contacts = listOf(
+            Contact(-0.18f, -0.62f, "A"),
+            Contact(0.58f, -0.22f, "B"),
+            Contact(0.42f, 0.48f, "C"),
+            Contact(-0.60f, 0.35f, "D"),
+            Contact(-0.24f, -0.12f, "E")
+        )
+
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-
-            canvas.drawColor(Color.rgb(7, 13, 18))
+            canvas.drawColor(Color.rgb(9, 18, 23))
 
             val cx = width / 2f
             val cy = height / 2f
-
-            val radius = min(width, height) * 0.43f
-
+            val radius = min(width, height) * 0.40f
             if (radius <= 0f) return
 
-            // Radar circles
-            grid.apply {
-                color = Color.rgb(35, 91, 72)
-                style = Paint.Style.STROKE
-                strokeWidth = dp(1.3f).toFloat()
-            }
+            // Concentric radar rings.
+            canvas.drawCircle(cx, cy, radius, gridPaint)
+            canvas.drawCircle(cx, cy, radius * 0.75f, gridPaint)
+            canvas.drawCircle(cx, cy, radius * 0.50f, gridPaint)
+            canvas.drawCircle(cx, cy, radius * 0.25f, gridPaint)
 
-            canvas.drawCircle(cx, cy, radius, grid)
-            canvas.drawCircle(cx, cy, radius * 0.66f, grid)
-            canvas.drawCircle(cx, cy, radius * 0.33f, grid)
+            // Crosshair.
+            canvas.drawLine(cx - radius, cy, cx + radius, cy, gridPaint)
+            canvas.drawLine(cx, cy - radius, cx, cy + radius, gridPaint)
 
-            // Radar directions
-            canvas.drawLine(
-                cx - radius, cy,
-                cx + radius, cy, grid
-            )
+            // Compass labels.
+            labelPaint.textSize = dp(13).toFloat()
+            canvas.drawText("N", cx, cy - radius - dp(12), labelPaint)
+            canvas.drawText("S", cx, cy + radius + dp(22), labelPaint)
+            canvas.drawText("W", cx - radius - dp(15), cy + dp(4), labelPaint)
+            canvas.drawText("E", cx + radius + dp(15), cy + dp(4), labelPaint)
 
-            canvas.drawLine(
-                cx, cy - radius,
-                cx, cy + radius, grid
-            )
+            // Rotating sweep line (visual demo only).
+            val elapsed = System.currentTimeMillis() % 6000L
+            val angle = (elapsed.toFloat() / 6000f) * (2f * Math.PI.toFloat())
+            val sweepX = cx + cos(angle.toDouble()).toFloat() * radius
+            val sweepY = cy + sin(angle.toDouble()).toFloat() * radius
+            canvas.drawLine(cx, cy, sweepX, sweepY, sweepPaint)
 
-            // Direction labels
-            text.color = Color.WHITE
-            text.textSize = dp(15).toFloat()
-
-            canvas.drawText("N", cx, cy - radius - dp(12), text)
-            canvas.drawText("S", cx, cy + radius + dp(24), text)
-            canvas.drawText("W", cx - radius - dp(17), cy + dp(6), text)
-            canvas.drawText("E", cx + radius + dp(17), cy + dp(6), text)
-
-            // Simulated radar contacts
-            val contacts = arrayOf(
-                Pair(0.18f, -0.42f),
-                Pair(0.68f, 0.00f),
-                Pair(-0.58f, 0.55f),
-                Pair(0.23f, 0.48f),
-                Pair(-0.22f, -0.22f)
-            )
-
-            dot.apply {
-                color = Color.rgb(255, 0, 0)
-                style = Paint.Style.FILL
-            }
-
+            // Simulated red contacts.
             contacts.forEach { contact ->
-                val x = cx + radius * contact.first
-                val y = cy + radius * contact.second
-
-                canvas.drawCircle(
-                    x, y, dp(7).toFloat(), dot
-                )
+                val x = cx + contact.x * radius
+                val y = cy + contact.y * radius
+                canvas.drawCircle(x, y, dp(5).toFloat(), contactPaint)
+                labelPaint.textSize = dp(10).toFloat()
+                labelPaint.textAlign = Paint.Align.LEFT
+                labelPaint.color = Color.rgb(255, 170, 160)
+                canvas.drawText(contact.label, x + dp(8), y + dp(4), labelPaint)
+                labelPaint.textAlign = Paint.Align.CENTER
+                labelPaint.color = Color.rgb(180, 215, 200)
             }
 
-            // Player position
-            dot.color = Color.rgb(0, 255, 30)
+            // Center marker.
+            canvas.drawCircle(cx, cy, dp(7).toFloat(), playerPaint)
+            canvas.drawCircle(cx, cy, dp(13).toFloat(), gridPaint)
 
-            canvas.drawCircle(
-                cx, cy, dp(9).toFloat(), dot
-            )
+            // Keep the sweep animated.
+            postInvalidateDelayed(50L)
         }
+
+        private data class Contact(
+            val x: Float,
+            val y: Float,
+            val label: String
+        )
     }
 }
