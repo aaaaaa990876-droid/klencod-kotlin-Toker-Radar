@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.RectF
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -15,6 +14,14 @@ import kotlin.math.min
 import kotlin.math.sin
 
 class MainActivity : Activity() {
+
+    // Keep this model at Activity scope. Kotlin does not allow declaring
+    // a nested class inside an inner class.
+    private data class RadarContact(
+        val x: Float,
+        val y: Float,
+        val label: String
+    )
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density + 0.5f).toInt()
@@ -50,16 +57,17 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(126, 157, 153))
         }
 
-        root.addView(title, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(title)
         root.addView(subtitle, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(5) })
 
         val radar = RadarView()
         root.addView(radar, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            0,
+            1f
         ).apply {
             topMargin = dp(18)
             bottomMargin = dp(12)
@@ -80,11 +88,10 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(126, 157, 153))
         }
 
-        root.addView(status, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
+        root.addView(status)
         root.addView(note, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
         ).apply { topMargin = dp(6) })
 
         setContentView(root)
@@ -121,15 +128,12 @@ class MainActivity : Activity() {
             textAlign = Paint.Align.CENTER
         }
 
-        private val radarBounds = RectF()
-
-        // Fixed demo positions: normalized coordinates within the radar circle.
         private val contacts = listOf(
-            Contact(-0.18f, -0.62f, "A"),
-            Contact(0.58f, -0.22f, "B"),
-            Contact(0.42f, 0.48f, "C"),
-            Contact(-0.60f, 0.35f, "D"),
-            Contact(-0.24f, -0.12f, "E")
+            RadarContact(-0.18f, -0.62f, "A"),
+            RadarContact(0.58f, -0.22f, "B"),
+            RadarContact(0.42f, 0.48f, "C"),
+            RadarContact(-0.60f, 0.35f, "D"),
+            RadarContact(-0.24f, -0.12f, "E")
         )
 
         override fun onDraw(canvas: Canvas) {
@@ -141,7 +145,7 @@ class MainActivity : Activity() {
             val radius = min(width, height) * 0.40f
             if (radius <= 0f) return
 
-            // Concentric radar rings.
+            // Radar rings.
             canvas.drawCircle(cx, cy, radius, gridPaint)
             canvas.drawCircle(cx, cy, radius * 0.75f, gridPaint)
             canvas.drawCircle(cx, cy, radius * 0.50f, gridPaint)
@@ -153,43 +157,38 @@ class MainActivity : Activity() {
 
             // Compass labels.
             labelPaint.textSize = dp(13).toFloat()
+            labelPaint.textAlign = Paint.Align.CENTER
+            labelPaint.color = Color.rgb(180, 215, 200)
             canvas.drawText("N", cx, cy - radius - dp(12), labelPaint)
             canvas.drawText("S", cx, cy + radius + dp(22), labelPaint)
             canvas.drawText("W", cx - radius - dp(15), cy + dp(4), labelPaint)
             canvas.drawText("E", cx + radius + dp(15), cy + dp(4), labelPaint)
 
-            // Rotating sweep line (visual demo only).
+            // Animated sweep line. This is only a visual demo.
             val elapsed = System.currentTimeMillis() % 6000L
-            val angle = (elapsed.toFloat() / 6000f) * (2f * Math.PI.toFloat())
+            val angle = elapsed.toFloat() / 6000f * (2f * Math.PI.toFloat())
             val sweepX = cx + cos(angle.toDouble()).toFloat() * radius
             val sweepY = cy + sin(angle.toDouble()).toFloat() * radius
             canvas.drawLine(cx, cy, sweepX, sweepY, sweepPaint)
 
-            // Simulated red contacts.
+            // Simulated contacts.
             contacts.forEach { contact ->
                 val x = cx + contact.x * radius
                 val y = cy + contact.y * radius
                 canvas.drawCircle(x, y, dp(5).toFloat(), contactPaint)
+
                 labelPaint.textSize = dp(10).toFloat()
                 labelPaint.textAlign = Paint.Align.LEFT
                 labelPaint.color = Color.rgb(255, 170, 160)
                 canvas.drawText(contact.label, x + dp(8), y + dp(4), labelPaint)
-                labelPaint.textAlign = Paint.Align.CENTER
-                labelPaint.color = Color.rgb(180, 215, 200)
             }
 
-            // Center marker.
+            // Center player marker.
             canvas.drawCircle(cx, cy, dp(7).toFloat(), playerPaint)
             canvas.drawCircle(cx, cy, dp(13).toFloat(), gridPaint)
 
-            // Keep the sweep animated.
+            // Redraw to animate the sweep.
             postInvalidateDelayed(50L)
         }
-
-        private data class Contact(
-            val x: Float,
-            val y: Float,
-            val label: String
-        )
     }
 }
